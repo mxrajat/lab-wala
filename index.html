@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aarogyam Lab Manager</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        medical: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8', 900: '#1e3a8a' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f9fafb; overflow-x: hidden; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Hide elements on print */
+        @media print {
+            html, body { 
+                background-color: white !important; 
+                margin: 0 !important; 
+                padding: 0 !important; 
+                height: auto !important; 
+                overflow: visible !important; 
+                display: block !important;
+            }
+            #app-container { display: none !important; }
+            #print-container { display: block !important; position: static !important; }
+            @page { margin: 0; size: A4; }
+            .print-page { padding: 20mm; min-height: 297mm; width: 210mm; margin: 0 auto; box-sizing: border-box; background: white;}
+            .abnormal-print { font-weight: bold; }
+            /* Force background graphics and colors to print */
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        }
+
+        /* Hide print container on screen */
+        #print-container { display: none; }
+        
+        .toast { transition: all 0.3s ease; transform: translateY(100%); opacity: 0; }
+        .toast.show { transform: translateY(0); opacity: 1; }
+    </style>
+</head>
+<body class="text-gray-800 antialiased h-screen flex flex-col overflow-hidden" onload="initApp()">
+
+    <div id="app-container" class="flex h-full w-full">
+        <!-- Mobile Header (Visible only on small screens) -->
+        <div class="md:hidden bg-medical-700 text-white p-4 flex justify-between items-center fixed top-0 w-full z-20 shadow-md">
+            <div class="font-bold text-lg flex items-center gap-2">
+                <i class="fa-solid fa-microscope"></i> Lab Manager
+            </div>
+            <button onclick="toggleSidebar()" class="text-white text-2xl focus:outline-none">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+        </div>
+
+        <!-- Sidebar -->
+        <aside id="sidebar" class="bg-medical-900 text-white w-64 flex-shrink-0 hidden md:flex flex-col transition-transform transform md:translate-x-0 absolute md:relative z-30 h-full">
+            <div class="p-6 border-b border-medical-700 flex justify-between items-center">
+                <h1 class="text-xl font-bold tracking-wider flex items-center gap-3">
+                    <i class="fa-solid fa-microscope text-medical-100 text-2xl"></i>
+                    <span>Aarogyam</span>
+                </h1>
+                <button onclick="toggleSidebar()" class="md:hidden text-gray-300 hover:text-white">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+            </div>
+            <nav class="flex-1 overflow-y-auto py-4">
+                <ul class="space-y-1">
+                    <li><a href="#" onclick="navigate('dashboard')" class="nav-link block px-6 py-3 hover:bg-medical-700 transition flex items-center gap-3 text-medical-100 hover:text-white" data-view="dashboard"><i class="fa-solid fa-chart-pie w-5"></i> Dashboard</a></li>
+                    <li><a href="#" onclick="navigate('patients')" class="nav-link block px-6 py-3 hover:bg-medical-700 transition flex items-center gap-3 text-medical-100 hover:text-white" data-view="patients"><i class="fa-solid fa-users w-5"></i> Patients</a></li>
+                    <li><a href="#" onclick="navigate('reports')" class="nav-link block px-6 py-3 hover:bg-medical-700 transition flex items-center gap-3 text-medical-100 hover:text-white" data-view="reports"><i class="fa-solid fa-file-medical w-5"></i> Reports</a></li>
+                    <li><a href="#" onclick="navigate('billing')" class="nav-link block px-6 py-3 hover:bg-medical-700 transition flex items-center gap-3 text-medical-100 hover:text-white" data-view="billing"><i class="fa-solid fa-file-invoice-dollar w-5"></i> Billing</a></li>
+                    <li><a href="#" onclick="navigate('tests')" class="nav-link block px-6 py-3 hover:bg-medical-700 transition flex items-center gap-3 text-medical-100 hover:text-white" data-view="tests"><i class="fa-solid fa-vials w-5"></i> Test Master</a></li>
+                    <li><a href="#" onclick="navigate('settings')" class="nav-link block px-6 py-3 hover:bg-medical-700 transition flex items-center gap-3 text-medical-100 hover:text-white" data-view="settings"><i class="fa-solid fa-cog w-5"></i> Lab Settings</a></li>
+                </ul>
+            </nav>
+            <div class="p-4 border-t border-medical-700 text-xs text-medical-100 text-center">
+                v1.0 • Lab Management System
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 bg-gray-50 flex flex-col h-full overflow-hidden mt-14 md:mt-0 relative">
+            <header class="bg-white shadow-sm px-6 py-4 flex justify-between items-center flex-shrink-0 z-10 hidden md:flex">
+                <h2 id="page-title" class="text-xl font-semibold text-gray-800">Dashboard</h2>
+                <div class="flex items-center gap-4">
+                    <button onclick="navigate('new-report')" class="bg-medical-600 hover:bg-medical-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> New Report
+                    </button>
+                    <div class="w-10 h-10 rounded-full bg-medical-100 text-medical-700 flex items-center justify-center font-bold border border-medical-200">
+                        OP
+                    </div>
+                </div>
+            </header>
+
+            <div id="view-container" class="flex-1 overflow-y-auto p-4 md:p-6 pb-24 md:pb-6">
+                <!-- Views will be injected here -->
+            </div>
+            
+            <!-- Mobile Action Button -->
+            <button onclick="navigate('new-report')" class="md:hidden fixed bottom-6 right-6 bg-medical-600 text-white w-14 h-14 rounded-full shadow-lg flex items-center justify-center text-2xl z-20 focus:outline-none">
+                <i class="fa-solid fa-plus"></i>
+            </button>
+        </main>
+        
+        <!-- Sidebar Overlay -->
+        <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black bg-opacity-50 z-20 hidden md:hidden"></div>
+    </div>
+
+    <div id="print-container">
+        <div class="print-page relative">
+            <!-- Letterhead Header -->
+            <div class="flex justify-between items-start border-b-2 border-medical-700 pb-4 mb-4">
+                <div class="flex gap-4 items-center">
+                    <div class="w-16 h-16 bg-medical-50 border border-medical-100 rounded-lg flex items-center justify-center text-medical-600 text-3xl">
+                        <i class="fa-solid fa-heart-pulse"></i>
+                    </div>
+                    <div>
+                        <h1 id="print-lab-name" class="text-2xl font-bold text-medical-800 m-0 uppercase tracking-wide">Aarogyam Diagnostics</h1>
+                        <p id="print-lab-tagline" class="text-sm text-gray-600 italic">Advanced Pathology & Diagnostic Center</p>
+                    </div>
+                </div>
+                <div class="text-right text-xs text-gray-700 space-y-1">
+                    <p id="print-lab-address">123 Health Avenue, Medical Block<br>Mumbai, Maharashtra 400001</p>
+                    <p><i class="fa-solid fa-phone w-4"></i> <span id="print-lab-phone">+91 98765 43210</span></p>
+                    <p><i class="fa-solid fa-envelope w-4"></i> <span id="print-lab-email">reports@aarogyam.com</span></p>
+                </div>
+            </div>
+
+            <!-- Patient Details -->
+            <div class="border border-gray-300 rounded-md p-3 mb-6 grid grid-cols-2 text-sm gap-y-2">
+                <div><span class="font-semibold text-gray-600">Patient Name:</span> <span id="print-pat-name" class="font-bold"></span></div>
+                <div><span class="font-semibold text-gray-600">Report No:</span> <span id="print-report-id" class="font-bold"></span></div>
+                <div><span class="font-semibold text-gray-600">Age / Gender:</span> <span id="print-pat-age-gender"></span></div>
+                <div><span class="font-semibold text-gray-600">Date:</span> <span id="print-date"></span></div>
+                <div><span class="font-semibold text-gray-600">Referred By:</span> <span id="print-ref-doc"></span></div>
+                <div><span class="font-semibold text-gray-600">Patient ID:</span> <span id="print-pat-id"></span></div>
+            </div>
+
+            <h3 class="text-center font-bold text-lg mb-4 underline uppercase tracking-widest text-gray-800">Laboratory Report</h3>
+
+            <!-- Test Results Table -->
+            <table class="w-full text-sm mb-8 border-collapse">
+                <thead>
+                    <tr class="bg-gray-100 border-y border-gray-300">
+                        <th class="py-2 px-3 text-left w-2/5">Test Description</th>
+                        <th class="py-2 px-3 text-left w-1/5">Result</th>
+                        <th class="py-2 px-3 text-left w-1/5">Units</th>
+                        <th class="py-2 px-3 text-left w-1/5">Reference Range</th>
+                    </tr>
+                </thead>
+                <tbody id="print-results-body">
+                    <!-- Dynamically populated -->
+                </tbody>
+            </table>
+
+            <!-- Footer / Signatures -->
+            <div class="absolute bottom-10 left-10 right-10 flex justify-between items-end">
+                <div class="text-xs text-gray-500">
+                    <p>*** End of Report ***</p>
+                    <p class="mt-2">Printed on: <span id="print-current-time"></span></p>
+                </div>
+                <div class="text-center">
+                    <img id="print-signature" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 30'><path d='M10,20 Q30,5 40,25 T70,10 T90,20' fill='none' stroke='blue' stroke-width='2'/></svg>" class="h-10 mx-auto mb-1 opacity-70">
+                    <p id="print-doc-name" class="font-bold text-sm">Dr. A. Sharma</p>
+                    <p id="print-doc-qual" class="text-xs text-gray-600">MBBS, MD (Pathology)</p>
+                    <p id="print-doc-reg" class="text-xs text-gray-600">Reg No: MH-12345</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals and Toasts -->
+    <div id="toast" class="fixed bottom-4 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-xl text-sm z-50 flex items-center gap-3 toast">
+        <i id="toast-icon" class="fa-solid fa-check-circle text-green-400"></i>
+        <span id="toast-message">Action successful!</span>
+    </div>
+
+    <script>
+        // Data Structures and State
+        const state = {
+            currentView: 'dashboard',
+            labInfo: {
+                name: "Aarogyam Diagnostics",
+                address: "123 Health Avenue, Medical Block, Mumbai, MH 400001",
+                phone: "+91 98765 43210",
+                email: "reports@aarogyam.com",
+                doctorName: "Dr. A. Sharma",
+                doctorQual: "MBBS, MD (Pathology)",
+                regNo: "MH-12345"
+            },
+            patients: [
+                { id: "PAT-23-001", name: "Rahul Verma", age: 45, gender: "Male", mobile: "9876543210", address: "Andheri West", refDoctor: "Dr. K. Patel" },
+                { id: "PAT-23-002", name: "Sunita Singh", age: 32, gender: "Female", mobile: "9123456789", address: "Bandra East", refDoctor: "Self" },
+                { id: "PAT-23-003", name: "Ramesh Gupta", age: 60, gender: "Male", mobile: "9988776655", address: "Borivali", refDoctor: "Dr. S. Mehta" }
+            ],
+            tests: [
+                {
+                    id: "TEST-01", name: "Complete Blood Count (CBC)", category: "Hematology", cost: 350,
+                    params: [
+                        { name: "Hemoglobin (Hb)", unit: "g/dL", min: 13.0, max: 17.0 },
+                        { name: "Total RBC Count", unit: "mill/cumm", min: 4.5, max: 5.5 },
+                        { name: "Total WBC Count", unit: "cells/cumm", min: 4000, max: 11000 },
+                        { name: "Platelet Count", unit: "lacs/cumm", min: 1.5, max: 4.5 }
+                    ]
+                },
+                {
+                    id: "TEST-02", name: "Lipid Profile", category: "Biochemistry", cost: 600,
+                    params: [
+                        { name: "Total Cholesterol", unit: "mg/dL", min: 0, max: 200 },
+                        { name: "Triglycerides", unit: "mg/dL", min: 0, max: 150 },
+                        { name: "HDL Cholesterol", unit: "mg/dL", min: 40, max: 60 },
+                        { name: "LDL Cholesterol", unit: "mg/dL", min: 0, max: 100 }
+                    ]
+                },
+                {
+                    id: "TEST-03", name: "Blood Sugar (Fasting)", category: "Biochemistry", cost: 100,
+                    params: [
+                        { name: "Glucose Fasting", unit: "mg/dL", min: 70, max: 100 }
+                    ]
+                }
+            ],
+            reports: [
+                {
+                    id: "REP-1001", patientId: "PAT-23-001", date: "2023-10-25", 
+                    testIds: ["TEST-01", "TEST-03"],
+                    results: { "Hemoglobin (Hb)": 14.5, "Total RBC Count": 4.8, "Total WBC Count": 8500, "Platelet Count": 2.1, "Glucose Fasting": 110 },
+                    billing: { total: 450, discount: 0, paid: 450, status: "Paid" }
+                },
+                {
+                    id: "REP-1002", patientId: "PAT-23-002", date: "2023-10-26", 
+                    testIds: ["TEST-02"],
+                    results: { "Total Cholesterol": 210, "Triglycerides": 180, "HDL Cholesterol": 35, "LDL Cholesterol": 140 },
+                    billing: { total: 600, discount: 50, paid: 200, status: "Partial" }
+                }
+            ],
+            newReportState: { patientId: null, selectedTests: [], results: {}, total: 0, discount: 0, paid: 0 }
+        };
+
+        function initApp() {
+            // Check local storage (simulated persistence)
+            const savedData = localStorage.getItem('labData');
+            if(savedData) {
+                const parsed = JSON.parse(savedData);
+                state.patients = parsed.patients || state.patients;
+                state.tests = parsed.tests || state.tests;
+                state.reports = parsed.reports || state.reports;
+                state.labInfo = parsed.labInfo || state.labInfo;
+            }
+            navigate('dashboard');
+        }
+
+        function saveData() {
+            localStorage.setItem('labData', JSON.stringify({
+                patients: state.patients, tests: state.tests, reports: state.reports, labInfo: state.labInfo
+            }));
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').innerText = message;
+            document.getElementById('toast-icon').className = type === 'success' ? 'fa-solid fa-check-circle text-green-400' : 'fa-solid fa-exclamation-circle text-red-400';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            sidebar.classList.toggle('-translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        function navigate(viewName) {
+            state.currentView = viewName;
+            
+            // Update active nav link styling
+            document.querySelectorAll('.nav-link').forEach(link => {
+                if(link.dataset.view === viewName) {
+                    link.classList.add('bg-medical-800', 'border-l-4', 'border-medical-400');
+                    link.classList.remove('text-medical-100');
+                    link.classList.add('text-white');
+                } else {
+                    link.classList.remove('bg-medical-800', 'border-l-4', 'border-medical-400', 'text-white');
+                    link.classList.add('text-medical-100');
+                }
+            });
+
+            // Close sidebar on mobile
+            if(window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-overlay').classList.add('hidden');
+            }
+
+            renderView();
+        }
+
+        function getPatient(id) { return state.patients.find(p => p.id === id); }
+        function getTest(id) { return state.tests.find(t => t.id === id); }
+        function formatCurrency(amt) { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amt || 0); }
+
+        function renderView() {
+            const container = document.getElementById('view-container');
+            const titles = {
+                'dashboard': 'Dashboard', 'patients': 'Patient Management', 
+                'reports': 'Lab Reports', 'billing': 'Billing & Invoices', 
+                'tests': 'Test Master', 'new-report': 'Create New Report',
+                'settings': 'Lab Settings'
+            };
+            document.getElementById('page-title').innerText = titles[state.currentView] || 'Lab Manager';
+            container.innerHTML = '';
+
+            switch(state.currentView) {
+                case 'dashboard': renderDashboard(container); break;
+                case 'patients': renderPatients(container); break;
+                case 'reports': renderReports(container); break;
+                case 'billing': renderBilling(container); break;
+                case 'new-report': renderNewReport(container); break;
+                case 'tests': renderTests(container); break;
+                case 'settings': renderSettings(container); break;
+            }
+        }
+
+        function renderDashboard(container) {
+            const today = new Date().toISOString().split('T')[0];
+            const todayReports = state.reports; // Simulating all as recent for demo
+            
+            const totalRevenue = state.reports.reduce((sum, r) => sum + Number(r.billing.paid), 0);
+            const pendingAmount = state.reports.reduce((sum, r) => sum + (Number(r.billing.total) - Number(r.billing.discount) - Number(r.billing.paid)), 0);
+
+            container.innerHTML = `
+                <!-- Stats Grid -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xl"><i class="fa-solid fa-users"></i></div>
+                        <div><p class="text-sm text-gray-500 font-medium">Total Patients</p><h3 class="text-2xl font-bold text-gray-800">${state.patients.length}</h3></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-xl"><i class="fa-solid fa-file-medical"></i></div>
+                        <div><p class="text-sm text-gray-500 font-medium">Reports</p><h3 class="text-2xl font-bold text-gray-800">${state.reports.length}</h3></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xl"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+                        <div><p class="text-sm text-gray-500 font-medium">Revenue</p><h3 class="text-xl font-bold text-gray-800">${formatCurrency(totalRevenue)}</h3></div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-xl"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                        <div><p class="text-sm text-gray-500 font-medium">Pending Dues</p><h3 class="text-xl font-bold text-gray-800">${formatCurrency(pendingAmount)}</h3></div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <h3 class="text-lg font-semibold mb-3 text-gray-800">Quick Actions</h3>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
+                    <button onclick="navigate('new-report')" class="bg-white hover:bg-medical-50 border border-medical-100 p-4 rounded-lg text-center transition shadow-sm">
+                        <i class="fa-solid fa-file-circle-plus text-medical-600 text-2xl mb-2 block"></i><span class="text-sm font-medium">New Report</span>
+                    </button>
+                    <button onclick="navigate('patients')" class="bg-white hover:bg-medical-50 border border-medical-100 p-4 rounded-lg text-center transition shadow-sm">
+                        <i class="fa-solid fa-user-plus text-medical-600 text-2xl mb-2 block"></i><span class="text-sm font-medium">Add Patient</span>
+                    </button>
+                    <button onclick="navigate('billing')" class="bg-white hover:bg-medical-50 border border-medical-100 p-4 rounded-lg text-center transition shadow-sm">
+                        <i class="fa-solid fa-receipt text-medical-600 text-2xl mb-2 block"></i><span class="text-sm font-medium">Collect Payment</span>
+                    </button>
+                    <button onclick="navigate('reports')" class="bg-white hover:bg-medical-50 border border-medical-100 p-4 rounded-lg text-center transition shadow-sm">
+                        <i class="fa-solid fa-print text-medical-600 text-2xl mb-2 block"></i><span class="text-sm font-medium">Print Reports</span>
+                    </button>
+                </div>
+
+                <!-- Recent Reports Table -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+                        <h3 class="font-semibold text-gray-800">Recent Reports</h3>
+                        <button onclick="navigate('reports')" class="text-sm text-medical-600 hover:underline">View All</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
+                                    <th class="px-6 py-3 font-medium">Report ID</th>
+                                    <th class="px-6 py-3 font-medium">Patient</th>
+                                    <th class="px-6 py-3 font-medium">Date</th>
+                                    <th class="px-6 py-3 font-medium">Status</th>
+                                    <th class="px-6 py-3 font-medium text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 text-sm">
+                                ${[...state.reports].reverse().slice(0, 5).map(r => {
+                                    const pat = getPatient(r.patientId);
+                                    const statusColor = r.billing.status === 'Paid' ? 'bg-green-100 text-green-700' : (r.billing.status === 'Partial' ? 'bg-orange-100 text-orange-700' : 'bg-red-100 text-red-700');
+                                    return `
+                                    <tr class="hover:bg-gray-50 transition">
+                                        <td class="px-6 py-4 font-medium text-gray-800">${r.id}</td>
+                                        <td class="px-6 py-4">${pat ? pat.name : 'Unknown'}</td>
+                                        <td class="px-6 py-4 text-gray-500">${r.date}</td>
+                                        <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${statusColor}">${r.billing.status}</span></td>
+                                        <td class="px-6 py-4 text-right">
+                                            <button onclick="printReport('${r.id}')" class="text-medical-600 hover:text-medical-800 bg-medical-50 p-2 rounded mr-2" title="Print PDF"><i class="fa-solid fa-print"></i></button>
+                                        </td>
+                                    </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                        ${state.reports.length === 0 ? '<div class="p-6 text-center text-gray-500 text-sm">No reports generated yet.</div>' : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPatients(container) {
+            container.innerHTML = `
+                <div class="flex flex-col md:flex-row justify-between gap-4 mb-6">
+                    <div class="relative w-full md:w-96">
+                        <i class="fa-solid fa-search absolute left-3 top-3 text-gray-400"></i>
+                        <input type="text" id="pat-search" placeholder="Search by name, mobile or ID..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-medical-500 focus:border-transparent" onkeyup="filterPatients()">
+                    </div>
+                    <button onclick="document.getElementById('add-patient-modal').classList.remove('hidden')" class="bg-medical-600 hover:bg-medical-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm whitespace-nowrap">
+                        <i class="fa-solid fa-plus mr-2"></i> Add Patient
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse" id="patients-table">
+                            <thead>
+                                <tr class="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
+                                    <th class="px-6 py-3 font-medium">Patient ID</th>
+                                    <th class="px-6 py-3 font-medium">Name & Details</th>
+                                    <th class="px-6 py-3 font-medium">Contact</th>
+                                    <th class="px-6 py-3 font-medium">Ref. Doctor</th>
+                                    <th class="px-6 py-3 font-medium text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 text-sm">
+                                ${state.patients.map(p => `
+                                <tr class="hover:bg-gray-50 transition patient-row">
+                                    <td class="px-6 py-4 font-medium text-medical-600 pat-id">${p.id}</td>
+                                    <td class="px-6 py-4">
+                                        <div class="font-medium text-gray-800 pat-name">${p.name}</div>
+                                        <div class="text-xs text-gray-500">${p.age} Yrs | ${p.gender}</div>
+                                    </td>
+                                    <td class="px-6 py-4 text-gray-600 pat-mobile"><i class="fa-solid fa-phone text-xs mr-1 text-gray-400"></i> ${p.mobile}</td>
+                                    <td class="px-6 py-4 text-gray-600">${p.refDoctor || 'Self'}</td>
+                                    <td class="px-6 py-4 text-right">
+                                        <button onclick="startReportForPatient('${p.id}')" class="text-xs bg-green-50 text-green-700 border border-green-200 px-3 py-1 rounded hover:bg-green-100 transition">New Report</button>
+                                    </td>
+                                </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Add Patient Modal -->
+                <div id="add-patient-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+                    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-full">
+                        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                            <h3 class="font-bold text-gray-800">Register New Patient</h3>
+                            <button onclick="document.getElementById('add-patient-modal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-times text-xl"></i></button>
+                        </div>
+                        <div class="p-6 overflow-y-auto">
+                            <form id="add-patient-form" onsubmit="savePatient(event)">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div class="col-span-2">
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Full Name *</label>
+                                        <input type="text" id="np-name" required class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Age (Years) *</label>
+                                        <input type="number" id="np-age" required class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Gender *</label>
+                                        <select id="np-gender" required class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                            <option value="Male">Male</option>
+                                            <option value="Female">Female</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Mobile Number *</label>
+                                        <input type="tel" id="np-mobile" required pattern="[0-9]{10}" placeholder="10 digits" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Referred By</label>
+                                        <input type="text" id="np-ref" placeholder="Dr. Name or Self" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                    </div>
+                                    <div class="col-span-2">
+                                        <label class="block text-xs font-medium text-gray-700 mb-1">Address</label>
+                                        <textarea id="np-address" rows="2" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none"></textarea>
+                                    </div>
+                                </div>
+                                <div class="mt-6 flex justify-end gap-3">
+                                    <button type="button" onclick="document.getElementById('add-patient-modal').classList.add('hidden')" class="px-4 py-2 border border-gray-300 rounded-md text-sm text-gray-700 hover:bg-gray-50">Cancel</button>
+                                    <button type="submit" class="px-4 py-2 bg-medical-600 text-white rounded-md text-sm hover:bg-medical-700 font-medium">Save Patient</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function filterPatients() {
+            const term = document.getElementById('pat-search').value.toLowerCase();
+            document.querySelectorAll('.patient-row').forEach(row => {
+                const text = row.querySelector('.pat-name').innerText.toLowerCase() + 
+                             row.querySelector('.pat-id').innerText.toLowerCase() + 
+                             row.querySelector('.pat-mobile').innerText.toLowerCase();
+                row.style.display = text.includes(term) ? '' : 'none';
+            });
+        }
+
+        function savePatient(e) {
+            e.preventDefault();
+            const year = new Date().getFullYear().toString().substr(-2);
+            const count = (state.patients.length + 1).toString().padStart(3, '0');
+            const newPatient = {
+                id: `PAT-${year}-${count}`,
+                name: document.getElementById('np-name').value,
+                age: document.getElementById('np-age').value,
+                gender: document.getElementById('np-gender').value,
+                mobile: document.getElementById('np-mobile').value,
+                refDoctor: document.getElementById('np-ref').value || 'Self',
+                address: document.getElementById('np-address').value
+            };
+            state.patients.push(newPatient);
+            saveData();
+            document.getElementById('add-patient-modal').classList.add('hidden');
+            showToast('Patient added successfully');
+            
+            // If we came from new report flow, auto-select
+            if(state.currentView === 'new-report') {
+                state.newReportState.patientId = newPatient.id;
+                renderNewReport(document.getElementById('view-container'));
+            } else {
+                renderPatients(document.getElementById('view-container'));
+            }
+        }
+
+        function startReportForPatient(id) {
+            state.newReportState = { patientId: id, selectedTests: [], results: {}, total: 0, discount: 0, paid: 0 };
+            navigate('new-report');
+        }
+
+        function renderNewReport(container) {
+            // Reset state if coming fresh
+            if(!state.newReportState.patientId && state.patients.length > 0) {
+                // don't auto select, let user choose
+            }
+
+            container.innerHTML = `
+                <div class="max-w-4xl mx-auto space-y-6">
+                    
+                    <!-- Step 1: Select Patient -->
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-semibold text-gray-800 flex items-center gap-2"><div class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs">1</div> Patient Details</h3>
+                            <button onclick="document.getElementById('add-patient-modal')?.classList.remove('hidden') || renderPatientsModal()" class="text-sm text-medical-600 hover:underline"><i class="fa-solid fa-plus text-xs"></i> New Patient</button>
+                        </div>
+                        
+                        <select id="nr-patient" class="w-full border border-gray-300 rounded-lg px-4 py-3 text-sm focus:ring-2 focus:ring-medical-500 outline-none" onchange="updateNewReportPatient(this.value)">
+                            <option value="">-- Search & Select Patient --</option>
+                            ${state.patients.map(p => `<option value="${p.id}" ${state.newReportState.patientId === p.id ? 'selected' : ''}>${p.id} : ${p.name} (${p.age}${p.gender[0]}) - ${p.mobile}</option>`).join('')}
+                        </select>
+                    </div>
+
+                    <!-- Step 2: Select Tests -->
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                        <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2"><div class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs">2</div> Select Tests</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                            ${state.tests.map(t => `
+                                <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer hover:bg-gray-50 transition ${state.newReportState.selectedTests.includes(t.id) ? 'border-medical-500 bg-medical-50' : 'border-gray-200'}">
+                                    <input type="checkbox" value="${t.id}" class="mt-1 h-4 w-4 text-medical-600 rounded" onchange="toggleTestSelection('${t.id}', this.checked)" ${state.newReportState.selectedTests.includes(t.id) ? 'checked' : ''}>
+                                    <div>
+                                        <div class="font-medium text-sm text-gray-800">${t.name}</div>
+                                        <div class="text-xs text-gray-500">₹${t.cost}</div>
+                                    </div>
+                                </label>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Enter Results -->
+                    <div id="nr-results-section" class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 ${state.newReportState.selectedTests.length === 0 ? 'hidden' : ''}">
+                        <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2"><div class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs">3</div> Enter Results</h3>
+                        <div class="space-y-6" id="nr-params-container">
+                            ${renderTestInputFields()}
+                        </div>
+                    </div>
+
+                    <!-- Step 4: Billing & Save -->
+                    <div id="nr-billing-section" class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 ${state.newReportState.selectedTests.length === 0 ? 'hidden' : ''}">
+                        <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2"><div class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center text-xs">4</div> Billing & Save</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div class="space-y-3">
+                                <div class="flex justify-between text-sm"><span class="text-gray-600">Total Charges:</span> <span class="font-bold text-gray-800" id="nr-total">₹0</span></div>
+                                <div class="flex justify-between items-center text-sm">
+                                    <span class="text-gray-600">Discount (₹):</span> 
+                                    <input type="number" id="nr-discount" value="${state.newReportState.discount}" min="0" class="border border-gray-300 rounded w-24 px-2 py-1 text-right" oninput="calcBilling()">
+                                </div>
+                                <div class="flex justify-between items-center text-sm">
+                                    <span class="text-gray-600 font-medium">Amount Paid (₹):</span> 
+                                    <input type="number" id="nr-paid" value="${state.newReportState.paid}" min="0" class="border border-gray-300 rounded w-24 px-2 py-1 text-right" oninput="calcBilling()">
+                                </div>
+                                <div class="pt-3 border-t border-gray-200 flex justify-between font-bold text-lg">
+                                    <span>Balance Due:</span> <span id="nr-due" class="text-red-600">₹0</span>
+                                </div>
+                            </div>
+                            <div class="flex flex-col justify-end gap-3">
+                                <button onclick="generateReport()" class="w-full bg-medical-600 hover:bg-medical-700 text-white font-bold py-3 px-4 rounded-lg shadow-md transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-check-circle"></i> Save & Generate Report
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hidden Patient Modal container for inline calls -->
+                <div id="inline-modal-container"></div>
+            `;
+            // Initialize billing display
+            if(state.newReportState.selectedTests.length > 0) calcBilling();
+        }
+
+        function updateNewReportPatient(val) { state.newReportState.patientId = val; }
+
+        function toggleTestSelection(testId, isChecked) {
+            if(isChecked) {
+                if(!state.newReportState.selectedTests.includes(testId)) state.newReportState.selectedTests.push(testId);
+            } else {
+                state.newReportState.selectedTests = state.newReportState.selectedTests.filter(id => id !== testId);
+            }
+            renderNewReport(document.getElementById('view-container'));
+        }
+
+        function renderTestInputFields() {
+            let html = '';
+            state.newReportState.selectedTests.forEach(testId => {
+                const test = getTest(testId);
+                if(!test) return;
+                
+                html += `
+                <div class="border border-gray-200 rounded-lg overflow-hidden">
+                    <div class="bg-gray-50 px-4 py-2 border-b border-gray-200 font-medium text-sm text-gray-700 uppercase tracking-wide">${test.name}</div>
+                    <div class="p-4 space-y-4">
+                `;
+                
+                test.params.forEach(param => {
+                    const val = state.newReportState.results[param.name] || '';
+                    html += `
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                            <label class="md:col-span-2 text-sm text-gray-700 font-medium">${param.name}</label>
+                            <div class="flex items-center gap-2">
+                                <input type="number" step="0.01" value="${val}" data-param="${param.name}" onchange="updateResult('${param.name}', this.value)" class="w-full border border-gray-300 rounded px-3 py-1.5 text-sm focus:ring-1 focus:ring-medical-500 outline-none" placeholder="Enter Value">
+                            </div>
+                            <div class="text-xs text-gray-500 flex justify-between w-full">
+                                <span>${param.unit}</span>
+                                <span>Ref: ${param.min} - ${param.max}</span>
+                            </div>
+                        </div>
+                    `;
+                });
+                html += `</div></div>`;
+            });
+            return html;
+        }
+
+        function updateResult(paramName, value) {
+            state.newReportState.results[paramName] = value;
+        }
+
+        function calcBilling() {
+            let total = 0;
+            state.newReportState.selectedTests.forEach(id => { total += getTest(id).cost; });
+            state.newReportState.total = total;
+            
+            const discountInput = document.getElementById('nr-discount');
+            const paidInput = document.getElementById('nr-paid');
+            
+            let discount = parseFloat(discountInput ? discountInput.value : 0) || 0;
+            if(discount > total) discount = total;
+            
+            const netAmount = total - discount;
+            
+            // Auto-fill paid if not explicitly set yet
+            if(state.newReportState.paid === 0 && !paidInput?.dataset.touched) {
+                if(paidInput) { paidInput.value = netAmount; state.newReportState.paid = netAmount; }
+            }
+            
+            let paid = parseFloat(paidInput ? paidInput.value : 0) || 0;
+            if(paid > netAmount) paid = netAmount;
+            
+            const due = netAmount - paid;
+
+            state.newReportState.discount = discount;
+            state.newReportState.paid = paid;
+
+            if(document.getElementById('nr-total')) document.getElementById('nr-total').innerText = formatCurrency(total);
+            if(document.getElementById('nr-due')) document.getElementById('nr-due').innerText = formatCurrency(due);
+        }
+
+        function generateReport() {
+            if(!state.newReportState.patientId) { showToast("Please select a patient", "error"); return; }
+            if(state.newReportState.selectedTests.length === 0) { showToast("Please select at least one test", "error"); return; }
+            
+            // Generate ID
+            const count = (state.reports.length + 1).toString().padStart(4, '0');
+            const newReport = {
+                id: `REP-${count}`,
+                patientId: state.newReportState.patientId,
+                date: new Date().toISOString().split('T')[0],
+                testIds: [...state.newReportState.selectedTests],
+                results: {...state.newReportState.results},
+                billing: {
+                    total: state.newReportState.total,
+                    discount: state.newReportState.discount,
+                    paid: state.newReportState.paid,
+                    status: (state.newReportState.total - state.newReportState.discount - state.newReportState.paid) <= 0 ? 'Paid' : (state.newReportState.paid > 0 ? 'Partial' : 'Unpaid')
+                }
+            };
+            
+            state.reports.push(newReport);
+            saveData();
+            
+            showToast("Report Generated Successfully!");
+            
+            // Reset state
+            state.newReportState = { patientId: null, selectedTests: [], results: {}, total: 0, discount: 0, paid: 0 };
+            
+            // Navigate and print immediately (removing the timeout prevents the browser from blocking the print dialog)
+            navigate('reports');
+            printReport(newReport.id);
+        }
+
+        function renderReports(container) {
+            container.innerHTML = `
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                        <h3 class="font-semibold text-gray-800">All Generated Reports</h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-white text-gray-500 text-xs uppercase tracking-wider border-b border-gray-200">
+                                    <th class="px-6 py-3 font-medium">Report No.</th>
+                                    <th class="px-6 py-3 font-medium">Date</th>
+                                    <th class="px-6 py-3 font-medium">Patient Info</th>
+                                    <th class="px-6 py-3 font-medium">Tests Included</th>
+                                    <th class="px-6 py-3 font-medium text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 text-sm">
+                                ${[...state.reports].reverse().map(r => {
+                                    const pat = getPatient(r.patientId);
+                                    const testNames = r.testIds.map(id => getTest(id)?.name).join(', ');
+                                    return `
+                                    <tr class="hover:bg-gray-50 transition">
+                                        <td class="px-6 py-4 font-bold text-medical-600">${r.id}</td>
+                                        <td class="px-6 py-4 text-gray-600">${r.date}</td>
+                                        <td class="px-6 py-4">
+                                            <div class="font-medium text-gray-800">${pat ? pat.name : 'N/A'}</div>
+                                            <div class="text-xs text-gray-500">${pat ? pat.id : ''}</div>
+                                        </td>
+                                        <td class="px-6 py-4 text-gray-600 text-xs truncate max-w-xs" title="${testNames}">${testNames}</td>
+                                        <td class="px-6 py-4 text-right space-x-2">
+                                            <button onclick="printReport('${r.id}')" class="bg-medical-100 text-medical-700 px-3 py-1.5 rounded hover:bg-medical-200 transition font-medium"><i class="fa-solid fa-print mr-1"></i> Print</button>
+                                        </td>
+                                    </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function printReport(reportId) {
+            const report = state.reports.find(r => r.id === reportId);
+            if(!report) return;
+            const pat = getPatient(report.patientId);
+            if(!pat) return;
+
+            // Populate Header
+            document.getElementById('print-lab-name').innerText = state.labInfo.name;
+            document.getElementById('print-lab-address').innerText = state.labInfo.address;
+            document.getElementById('print-lab-phone').innerText = state.labInfo.phone;
+            document.getElementById('print-lab-email').innerText = state.labInfo.email;
+
+            // Populate Patient Details
+            document.getElementById('print-pat-name').innerText = pat.name;
+            document.getElementById('print-report-id').innerText = report.id;
+            document.getElementById('print-pat-age-gender').innerText = `${pat.age} Yrs / ${pat.gender}`;
+            document.getElementById('print-date').innerText = report.date;
+            document.getElementById('print-ref-doc').innerText = pat.refDoctor;
+            document.getElementById('print-pat-id').innerText = pat.id;
+
+            // Populate Results
+            let resultsHtml = '';
+            report.testIds.forEach(testId => {
+                const test = getTest(testId);
+                if(!test) return;
+                
+                resultsHtml += `
+                    <tr class="bg-gray-50">
+                        <td colspan="4" class="py-2 px-3 font-bold text-gray-800 uppercase text-xs tracking-wider border-y border-gray-200">${test.name}</td>
+                    </tr>
+                `;
+
+                test.params.forEach(param => {
+                    const val = parseFloat(report.results[param.name]);
+                    let isAbnormal = false;
+                    let flag = '';
+                    
+                    if(!isNaN(val)) {
+                        if(val < param.min) { isAbnormal = true; flag = '(Low)'; }
+                        if(val > param.max) { isAbnormal = true; flag = '(High)'; }
+                    }
+
+                    const valDisplay = isNaN(val) ? (report.results[param.name] || '-') : val.toFixed(2);
+
+                    resultsHtml += `
+                        <tr class="border-b border-gray-100 last:border-0">
+                            <td class="py-2 px-3 text-gray-700">${param.name}</td>
+                            <td class="py-2 px-3 ${isAbnormal ? 'font-bold text-red-600' : 'font-medium text-gray-800'}">${valDisplay} <span class="text-xs ml-1">${flag}</span></td>
+                            <td class="py-2 px-3 text-gray-600 text-xs">${param.unit}</td>
+                            <td class="py-2 px-3 text-gray-600 text-xs">${param.min} - ${param.max}</td>
+                        </tr>
+                    `;
+                });
+            });
+
+            document.getElementById('print-results-body').innerHTML = resultsHtml;
+
+            // Populate Footer
+            const now = new Date();
+            document.getElementById('print-current-time').innerText = now.toLocaleString();
+            document.getElementById('print-doc-name').innerText = state.labInfo.doctorName;
+            document.getElementById('print-doc-qual').innerText = state.labInfo.doctorQual;
+            document.getElementById('print-doc-reg').innerText = "Reg No: " + state.labInfo.regNo;
+
+            // Trigger Print immediately
+            window.print();
+        }
+
+        function renderBilling(container) {
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="md:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                        <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
+                            <h3 class="font-semibold text-gray-800">Invoices & Payments</h3>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-white text-gray-500 text-xs uppercase tracking-wider border-b border-gray-200">
+                                        <th class="px-6 py-3 font-medium">Inv No.</th>
+                                        <th class="px-6 py-3 font-medium">Patient</th>
+                                        <th class="px-6 py-3 font-medium">Amount</th>
+                                        <th class="px-6 py-3 font-medium">Status</th>
+                                        <th class="px-6 py-3 font-medium text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100 text-sm">
+                                    ${[...state.reports].reverse().map(r => {
+                                        const pat = getPatient(r.patientId);
+                                        const b = r.billing;
+                                        const due = b.total - b.discount - b.paid;
+                                        const statusColor = b.status === 'Paid' ? 'bg-green-100 text-green-700' : (b.status === 'Partial' ? 'bg-orange-100 text-orange-700' : 'bg-red-100 text-red-700');
+                                        
+                                        return `
+                                        <tr class="hover:bg-gray-50 transition">
+                                            <td class="px-6 py-4 font-medium text-gray-700">${r.id}</td>
+                                            <td class="px-6 py-4 font-medium">${pat ? pat.name : '-'}</td>
+                                            <td class="px-6 py-4">
+                                                <div class="font-bold text-gray-800">₹${b.total - b.discount}</div>
+                                                ${due > 0 ? `<div class="text-xs text-red-500">Due: ₹${due}</div>` : ''}
+                                            </td>
+                                            <td class="px-6 py-4"><span class="px-2 py-1 rounded-full text-xs font-medium ${statusColor}">${b.status}</span></td>
+                                            <td class="px-6 py-4 text-right">
+                                                ${due > 0 ? `<button onclick="collectPayment('${r.id}', ${due})" class="text-xs bg-medical-50 text-medical-700 border border-medical-200 px-3 py-1 rounded hover:bg-medical-100 transition">Collect</button>` : `<span class="text-xs text-green-600 font-medium"><i class="fa-solid fa-check"></i> Settled</span>`}
+                                            </td>
+                                        </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-6 h-fit">
+                        <h3 class="font-semibold text-gray-800 mb-4 border-b pb-2">Revenue Summary</h3>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600 text-sm">Total Invoiced (Net):</span>
+                                <span class="font-bold text-gray-800">₹${state.reports.reduce((sum, r) => sum + (r.billing.total - r.billing.discount), 0)}</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600 text-sm">Amount Collected:</span>
+                                <span class="font-bold text-green-600">₹${state.reports.reduce((sum, r) => sum + r.billing.paid, 0)}</span>
+                            </div>
+                            <div class="flex justify-between items-center pt-3 border-t border-gray-100">
+                                <span class="font-medium text-gray-800">Total Outstanding:</span>
+                                <span class="font-bold text-red-600 text-lg">₹${state.reports.reduce((sum, r) => sum + (r.billing.total - r.billing.discount - r.billing.paid), 0)}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Simple prompt replacement for UI consistency, using custom logic
+        function collectPayment(reportId, dueAmt) {
+            // In a real app this would be a nice modal. For single-file simplicity mimicking prompt via custom overlay:
+            const amt = prompt(`Collect payment for Report ${reportId}\nAmount Due: ₹${dueAmt}\nEnter amount collected:`, dueAmt);
+            if(amt !== null && !isNaN(amt) && amt > 0) {
+                const report = state.reports.find(r => r.id === reportId);
+                if(report) {
+                    report.billing.paid += parseFloat(amt);
+                    const newDue = report.billing.total - report.billing.discount - report.billing.paid;
+                    report.billing.status = newDue <= 0 ? 'Paid' : 'Partial';
+                    saveData();
+                    renderBilling(document.getElementById('view-container'));
+                    showToast(`₹${amt} collected successfully.`);
+                }
+            }
+        }
+
+        function renderTests(container) {
+            container.innerHTML = `
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mb-6">
+                    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+                        <h3 class="font-semibold text-gray-800">Test Directory</h3>
+                    </div>
+                    <div class="p-6 text-sm text-gray-600 border-b border-gray-100 bg-blue-50/50">
+                        <i class="fa-solid fa-info-circle text-blue-500 mr-2"></i> This is the master list of all diagnostic tests configured in your lab.
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-white text-gray-500 text-xs uppercase tracking-wider border-b border-gray-200">
+                                    <th class="px-6 py-3 font-medium">Test Name</th>
+                                    <th class="px-6 py-3 font-medium">Category</th>
+                                    <th class="px-6 py-3 font-medium">Parameters</th>
+                                    <th class="px-6 py-3 font-medium">Price (₹)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 text-sm">
+                                ${state.tests.map(t => `
+                                <tr class="hover:bg-gray-50 transition">
+                                    <td class="px-6 py-4 font-medium text-gray-800">${t.name}</td>
+                                    <td class="px-6 py-4"><span class="px-2 py-1 bg-gray-100 rounded text-xs text-gray-600">${t.category}</span></td>
+                                    <td class="px-6 py-4 text-gray-500 text-xs">${t.params.length} parameters configued</td>
+                                    <td class="px-6 py-4 font-medium text-gray-700">₹${t.cost}</td>
+                                </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSettings(container) {
+            container.innerHTML = `
+                <div class="max-w-2xl bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-100 bg-gray-50">
+                        <h3 class="font-semibold text-gray-800">Lab Profile & Letterhead Configuration</h3>
+                    </div>
+                    <div class="p-6">
+                        <form id="settings-form" onsubmit="saveSettings(event)" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Lab Name</label>
+                                <input type="text" id="set-name" value="${state.labInfo.name}" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-gray-700 mb-1">Lab Address</label>
+                                <textarea id="set-address" rows="2" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">${state.labInfo.address}</textarea>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Contact Number</label>
+                                    <input type="text" id="set-phone" value="${state.labInfo.phone}" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Email ID</label>
+                                    <input type="email" id="set-email" value="${state.labInfo.email}" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                </div>
+                            </div>
+                            <div class="border-t border-gray-100 pt-4 mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Doctor/Pathologist Name</label>
+                                    <input type="text" id="set-doc" value="${state.labInfo.doctorName}" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Qualifications</label>
+                                    <input type="text" id="set-qual" value="${state.labInfo.doctorQual}" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-gray-700 mb-1">Registration No.</label>
+                                    <input type="text" id="set-reg" value="${state.labInfo.regNo}" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-medical-500 outline-none">
+                                </div>
+                            </div>
+                            <div class="mt-6 flex justify-end">
+                                <button type="submit" class="px-6 py-2 bg-medical-600 text-white rounded-md text-sm hover:bg-medical-700 font-medium">Save Settings</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function saveSettings(e) {
+            e.preventDefault();
+            state.labInfo = {
+                name: document.getElementById('set-name').value,
+                address: document.getElementById('set-address').value,
+                phone: document.getElementById('set-phone').value,
+                email: document.getElementById('set-email').value,
+                doctorName: document.getElementById('set-doc').value,
+                doctorQual: document.getElementById('set-qual').value,
+                regNo: document.getElementById('set-reg').value
+            };
+            saveData();
+            showToast("Lab details updated successfully.");
+        }
+
+    </script>
+</body>
+</html>
